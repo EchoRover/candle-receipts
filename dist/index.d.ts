@@ -16,6 +16,7 @@ export interface DestroyReport {
     animationFramesCancelled: number;
     observersDisconnected: number;
     canvasesRemoved: number;
+    timersCleared: number;
 }
 export interface Chart {
     setHistory(bars: readonly HistoryBar[]): void;

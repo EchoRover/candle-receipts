@@ -23,6 +23,7 @@ export function createChart(container, options = {}) {
     let destroyed = false;
     let lastFollowing = true;
     let lastNewCandles = 0;
+    let outageRedrawTimer = null;
     const scheduleDraw = (redrawBase) => {
         if (destroyed)
             return;
@@ -65,13 +66,29 @@ export function createChart(container, options = {}) {
         setHistory(bars) { model.setHistory(bars); scheduleDraw(true); },
         fillGap(bars) { model.setHistory(bars, "rebuilt"); scheduleDraw(true); },
         pushPrice(tick) { const result = model.addPrice(tick); scheduleDraw(true); return result; },
-        setFeedStatus(status) { const outage = model.setFeedStatus(status, Date.now() / 1000); scheduleDraw(true); return outage; },
+        setFeedStatus(status) {
+            const outage = model.setFeedStatus(status, Date.now() / 1000);
+            const feedIsDown = status === "reconnecting" || status === "offline" || status === "stale";
+            if (feedIsDown && !outageRedrawTimer)
+                outageRedrawTimer = setInterval(() => scheduleDraw(true), 1000);
+            if (!feedIsDown && outageRedrawTimer) {
+                clearInterval(outageRedrawTimer);
+                outageRedrawTimer = null;
+            }
+            scheduleDraw(true);
+            return outage;
+        },
         setTimeframe(name) { model.setTimeframe(typeof name === "number" ? name : TIMEFRAMES[name]); scheduleDraw(true); },
         backToLive() { model.resumeLive(); scheduleDraw(true); },
         resize,
         destroy() {
             destroyed = true;
-            const report = { listenersRemoved: 0, animationFramesCancelled: 0, observersDisconnected: 0, canvasesRemoved: 0 };
+            const report = { listenersRemoved: 0, animationFramesCancelled: 0, observersDisconnected: 0, canvasesRemoved: 0, timersCleared: 0 };
+            if (outageRedrawTimer) {
+                clearInterval(outageRedrawTimer);
+                outageRedrawTimer = null;
+                report.timersCleared = 1;
+            }
             if (frameRequest) {
                 cancelAnimationFrame(frameRequest);
                 report.animationFramesCancelled = 1;

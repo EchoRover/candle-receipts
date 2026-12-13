@@ -6,7 +6,7 @@ export const DARK_THEME = {
     up: "#26a69a",
     down: "#ef5350",
     crosshair: "#5d6677",
-    feedGap: "rgba(239, 83, 80, 0.22)",
+    feedGap: "rgba(239, 83, 80, 0.38)",
     marketGap: "rgba(139, 147, 163, 0.10)",
     panel: "#161920",
 };
