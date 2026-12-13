@@ -1,0 +1,21 @@
+{
+  "name": "candle-receipts",
+  "version": "1.0.0",
+  "description": "A from-scratch canvas charting library for live market data",
+  "main": "dist/index.js",
+  "directories": {
+    "test": "test"
+  },
+  "scripts": {
+    "build": "tsc -p .",
+    "test": "tsc -p . && node --test test/",
+    "serve": "python3 -m http.server 8080"
+  },
+  "author": "",
+  "license": "ISC",
+  "type": "module",
+  "devDependencies": {
+    "typescript": "^5.9.3"
+  },
+  "types": "dist/index.d.ts"
+}

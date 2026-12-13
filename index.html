@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<title>Candle Receipts: live chart from scratch</title>
+<style>
+  :root { color-scheme: dark; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #0f1115; color: #d4d8e0; font: 13px ui-monospace, SFMono-Regular, Menlo, monospace; height: 100dvh; display: flex; flex-direction: column; }
+  header { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; padding: 8px; border-bottom: 1px solid #1c2028; }
+  button, select, input { background: #161920; color: #d4d8e0; border: 1px solid #2a303b; border-radius: 6px; padding: 6px 10px; font: inherit; }
+  button:hover { border-color: #5d6677; }
+  button.active { border-color: #26a69a; color: #26a69a; }
+  .spacer { flex: 1; }
+  .chaos button { border-color: #5a2a2a; }
+  #chart { flex: 1; position: relative; min-height: 240px; }
+  #back-to-live { position: absolute; right: 90px; bottom: 36px; z-index: 2; display: none; border-color: #26a69a; }
+  #log { height: 64px; overflow: auto; padding: 4px 8px; border-top: 1px solid #1c2028; color: #8b93a3; font-size: 11px; white-space: pre; }
+  #key-form { display: flex; gap: 6px; }
+</style>
+</head>
+<body>
+<header>
+  <select id="symbol"><option>BTC/USD</option><option>ETH/USD</option></select>
+  <span id="timeframes"></span>
+  <span class="spacer"></span>
+  <span class="chaos">
+    <button id="drop">drop connection</button>
+    <button id="repeat">send repeat</button>
+    <button id="late">send late price</button>
+    <button id="destroy">destroy()</button>
+  </span>
+  <form id="key-form"><input id="key" placeholder="Twelve Data API key" size="22" autocomplete="off"><button>connect</button></form>
+</header>
+<div id="chart"><button id="back-to-live">back to live</button></div>
+<div id="log"></div>
+<script type="module">
+import { createChart, fetchHistory, TwelveDataFeed, TIMEFRAMES } from "./dist/index.js";
+
+const chartElement = document.getElementById("chart");
+const backToLive = document.getElementById("back-to-live");
+const logElement = document.getElementById("log");
+const symbolSelect = document.getElementById("symbol");
+const log = (text) => { logElement.textContent = `${new Date().toLocaleTimeString()}  ${text}\n` + logElement.textContent; };
+
+let chart = null;
+let feed = null;
+let lastTick = null;
+let apiKey = new URLSearchParams(location.hash.slice(1)).get("key") || sessionStorage.getItem("twelvedata-key") || "";
+document.getElementById("key").value = apiKey;
+
+for (const name of Object.keys(TIMEFRAMES)) {
+  const button = document.createElement("button");
+  button.textContent = name;
+  button.dataset.timeframe = name;
+  if (name === "1m") button.classList.add("active");
+  button.onclick = () => {
+    chart?.setTimeframe(name);
+    document.querySelectorAll("[data-timeframe]").forEach((other) => other.classList.toggle("active", other === button));
+  };
+  document.getElementById("timeframes").append(button);
+}
+
+async function start() {
+  stop();
+  const symbol = symbolSelect.value;
+  chart = createChart(chartElement, {
+    onLiveFollowChange(following, newCandles) {
+      backToLive.style.display = following ? "none" : "block";
+      backToLive.textContent = newCandles > 0 ? `back to live (${newCandles} new)` : "back to live";
+    },
+  });
+  backToLive.onclick = () => chart.backToLive();
+  document.querySelectorAll("[data-timeframe]").forEach((button) => button.classList.toggle("active", button.dataset.timeframe === "1m"));
+  try {
+    chart.setHistory(await fetchHistory(apiKey, symbol));
+    log(`history loaded for ${symbol}`);
+  } catch (error) {
+    log(`history failed: ${error.message}`);
+  }
+  feed = new TwelveDataFeed(apiKey, [symbol], {
+    price(tickSymbol, tick) {
+      if (tickSymbol !== symbol || !chart) return;
+      lastTick = tick;
+      chart.pushPrice(tick);
+    },
+    async status(status) {
+      if (!chart) return;
+      const outage = chart.setFeedStatus(status);
+      if (!outage) return;
+      log(`feed back after ${Math.round(outage.end - outage.start)} s, refilling the gap from history`);
+      const missedMinutes = Math.ceil((outage.end - outage.start) / 60) + 2;
+      try {
+        chart.fillGap(await fetchHistory(apiKey, symbol, missedMinutes));
+      } catch (error) {
+        log(`gap refill failed: ${error.message}`);
+      }
+    },
+  });
+  feed.start();
+}
+
+function stop() {
+  feed?.stop();
+  feed = null;
+  if (chart) log(`destroy(): ${JSON.stringify(chart.destroy())}`);
+  chart = null;
+}
+
+document.getElementById("key-form").onsubmit = (event) => {
+  event.preventDefault();
+  apiKey = document.getElementById("key").value.trim();
+  sessionStorage.setItem("twelvedata-key", apiKey);
+  start();
+};
+symbolSelect.onchange = start;
+document.getElementById("drop").onclick = () => { feed?.dropConnectionForDemo(); log("dropped the socket on purpose"); };
+document.getElementById("repeat").onclick = () => {
+  if (!lastTick || !chart) return;
+  log(`sent the last price again: ${chart.pushPrice(lastTick)}`);
+};
+document.getElementById("late").onclick = () => {
+  if (!lastTick || !chart) return;
+  const late = { time: lastTick.time - 180, price: lastTick.price * 0.9995 };
+  log(`sent a price from 3 minutes ago: ${chart.pushPrice(late)}`);
+};
+document.getElementById("destroy").onclick = stop;
+
+if (apiKey) start();
+else log("paste a Twelve Data API key above (kept in this tab only, never in the code)");
+</script>
+</body>
+</html>
