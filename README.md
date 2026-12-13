@@ -8,8 +8,12 @@ A charting library written from scratch for live market data: canvas, TypeScript
 
 ```
 npm install && npm run build && npm test
-npm run serve        # then open http://localhost:8080 and paste a Twelve Data API key
+npm run serve        # open http://localhost:8080
 ```
+
+With no key it runs on a **simulated feed that behaves like the real one** (minute-stamped prices, ~25% repeats, ~3% late prices, outages on demand), so anyone can try it in one click. Paste a Twelve Data key, or open `#key=<key>`, for live BTC/USD or ETH/USD.
+
+`examples/minimal.html` is the smallest embed (vanilla JS, ~20 lines) and exposes `window.harness.stop()`, which returns the `destroy()` report. The demo shows the draw time of every frame (about 1 ms for a full redraw on a laptop).
 
 The key lives in the tab's sessionStorage (or `#key=` in the URL). It is never in the code. A browser key can't be secret from the person using it; the honest fix is a small server proxy, listed under "left out".
 
@@ -44,7 +48,8 @@ src/render/   canvas only. Two canvases: candles redraw when data or view change
               the crosshair layer redraws on mouse move without touching candles.
 src/input/    pointer events (mouse, touch, pen the same way), wheel, pinch.
 src/feed/     Twelve Data WebSocket + REST: heartbeat every 10 s, backoff reconnect,
-              stale detection after 15 s of silence.
+              stale detection after 15 s of silence. SimulatedFeed: same events,
+              seeded, so a demo or test is repeatable without a key.
 src/index.ts  createChart(): wires the layers, one requestAnimationFrame with dirty flags.
 ```
 

@@ -23,7 +23,7 @@ export const DARK_THEME: Theme = {
   crosshair: "#5d6677",
   feedGap: "rgba(239, 83, 80, 0.22)",
   marketGap: "rgba(139, 147, 163, 0.10)",
-  panel: "rgba(22, 25, 32, 0.94)",
+  panel: "#161920",
 };
 
 export const PRICE_AXIS_WIDTH = 72;
@@ -247,6 +247,7 @@ export class CanvasRenderer {
     ];
     if (candle.repeatsDropped > 0 || candle.latePrices > 0) lines.push(`${candle.repeatsDropped} repeats dropped, ${candle.latePrices} late slotted in`);
     const hasPath = candle.path.length >= 2;
+    if (hasPath) lines.push("inside, in arrival order:");
     const boxWidth = 250;
     const boxHeight = 16 * lines.length + 12 + (hasPath ? 64 : 0);
     const anchorX = frame.crosshair!.x;
@@ -260,7 +261,7 @@ export class CanvasRenderer {
     context.font = "11px ui-monospace, Menlo, monospace";
     context.textBaseline = "top";
     lines.forEach((line, index) => context.fillText(line, boxX + 8, boxY + 6 + index * 16));
-    if (hasPath) this.drawInsidePath(context, candle, boxX + 8, boxY + 12 + lines.length * 16, boxWidth - 16, 54);
+    if (hasPath) this.drawInsidePath(context, candle, boxX + 8, boxY + 8 + lines.length * 16, boxWidth - 16, 52);
     void plotHeight;
   }
 
@@ -279,9 +280,6 @@ export class CanvasRenderer {
     });
     context.stroke();
     context.lineWidth = 1;
-    context.fillStyle = this.theme.text;
-    context.font = "10px ui-monospace, Menlo, monospace";
-    context.fillText("inside the candle, in arrival order", x + 4, y + 3);
   }
 }
 

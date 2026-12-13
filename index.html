@@ -16,13 +16,15 @@
   .chaos button { border-color: #5a2a2a; }
   #chart { flex: 1; position: relative; min-height: 240px; }
   #back-to-live { position: absolute; right: 90px; bottom: 36px; z-index: 2; display: none; border-color: #26a69a; }
-  #log { height: 64px; overflow: auto; padding: 4px 8px; border-top: 1px solid #1c2028; color: #8b93a3; font-size: 11px; white-space: pre; }
+  #log { height: 64px; overflow-y: auto; overflow-x: hidden; padding: 4px 8px; border-top: 1px solid #1c2028; color: #8b93a3; font-size: 11px; white-space: pre-wrap; }
   #key-form { display: flex; gap: 6px; }
+  #speed { color: #8b93a3; min-width: 150px; }
+  @media (max-width: 700px) { #key-form, #speed { display: none; } header { gap: 4px; } button, select { padding: 6px 7px; } }
 </style>
 </head>
 <body>
 <header>
-  <select id="symbol"><option>BTC/USD</option><option>ETH/USD</option></select>
+  <select id="symbol"><option value="SIM">simulated (no key)</option><option>BTC/USD</option><option>ETH/USD</option></select>
   <span id="timeframes"></span>
   <span class="spacer"></span>
   <span class="chaos">
@@ -31,12 +33,13 @@
     <button id="late">send late price</button>
     <button id="destroy">destroy()</button>
   </span>
+  <span id="speed"></span>
   <form id="key-form"><input id="key" placeholder="Twelve Data API key" size="22" autocomplete="off"><button>connect</button></form>
 </header>
 <div id="chart"><button id="back-to-live">back to live</button></div>
 <div id="log"></div>
 <script type="module">
-import { createChart, fetchHistory, TwelveDataFeed, TIMEFRAMES } from "./dist/index.js";
+import { createChart, fetchHistory, TwelveDataFeed, SimulatedFeed, TIMEFRAMES } from "./dist/index.js";
 
 const chartElement = document.getElementById("chart");
 const backToLive = document.getElementById("back-to-live");
@@ -65,23 +68,25 @@ for (const name of Object.keys(TIMEFRAMES)) {
 async function start() {
   stop();
   const symbol = symbolSelect.value;
+  const simulated = symbol === "SIM" || !apiKey;
+  if (simulated) symbolSelect.value = "SIM";
+  const speed = document.getElementById("speed");
+  let slowest = 0;
   chart = createChart(chartElement, {
     onLiveFollowChange(following, newCandles) {
       backToLive.style.display = following ? "none" : "block";
       backToLive.textContent = newCandles > 0 ? `back to live (${newCandles} new)` : "back to live";
     },
+    onFrameDrawn(milliseconds, candles) {
+      slowest = Math.max(slowest * 0.98, milliseconds);
+      speed.textContent = `draw ${milliseconds.toFixed(1)} ms, ${candles} candles`;
+    },
   });
   backToLive.onclick = () => chart.backToLive();
   document.querySelectorAll("[data-timeframe]").forEach((button) => button.classList.toggle("active", button.dataset.timeframe === "1m"));
-  try {
-    chart.setHistory(await fetchHistory(apiKey, symbol));
-    log(`history loaded for ${symbol}`);
-  } catch (error) {
-    log(`history failed: ${error.message}`);
-  }
-  feed = new TwelveDataFeed(apiKey, [symbol], {
+  const events = {
     price(tickSymbol, tick) {
-      if (tickSymbol !== symbol || !chart) return;
+      if (!chart || (!simulated && tickSymbol !== symbol)) return;
       lastTick = tick;
       chart.pushPrice(tick);
     },
@@ -90,14 +95,26 @@ async function start() {
       const outage = chart.setFeedStatus(status);
       if (!outage) return;
       log(`feed back after ${Math.round(outage.end - outage.start)} s, refilling the gap from history`);
-      const missedMinutes = Math.ceil((outage.end - outage.start) / 60) + 2;
       try {
-        chart.fillGap(await fetchHistory(apiKey, symbol, missedMinutes));
+        chart.fillGap(simulated ? feed.historyBetween(outage.start, outage.end) : await fetchHistory(apiKey, symbol, Math.ceil((outage.end - outage.start) / 60) + 2));
       } catch (error) {
         log(`gap refill failed: ${error.message}`);
       }
     },
-  });
+  };
+  if (simulated) {
+    feed = new SimulatedFeed(events);
+    chart.setHistory(feed.buildHistory());
+    log("simulated feed: minute-stamped prices, ~25% repeats, ~3% late prices, like the real one. Paste a key for live data.");
+  } else {
+    feed = new TwelveDataFeed(apiKey, [symbol], events);
+    try {
+      chart.setHistory(await fetchHistory(apiKey, symbol));
+      log(`history loaded for ${symbol}`);
+    } catch (error) {
+      log(`history failed: ${error.message}`);
+    }
+  }
   feed.start();
 }
 
@@ -127,8 +144,8 @@ document.getElementById("late").onclick = () => {
 };
 document.getElementById("destroy").onclick = stop;
 
-if (apiKey) start();
-else log("paste a Twelve Data API key above (kept in this tab only, never in the code)");
+if (apiKey) symbolSelect.value = "BTC/USD";
+start();
 </script>
 </body>
 </html>

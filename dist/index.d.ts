@@ -4,10 +4,12 @@ import { Theme } from "./render/canvasRenderer.js";
 export { ChartModel, TIMEFRAMES } from "./core/chartModel.js";
 export * from "./core/types.js";
 export { TwelveDataFeed, fetchHistory } from "./feed/twelveDataFeed.js";
+export { SimulatedFeed } from "./feed/simulatedFeed.js";
 export interface ChartOptions {
     theme?: Theme;
     autoResize?: boolean;
     onLiveFollowChange?(following: boolean, newCandles: number): void;
+    onFrameDrawn?(milliseconds: number, candlesDrawn: number): void;
 }
 export interface DestroyReport {
     listenersRemoved: number;

@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html lang="en">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Minimal embed</title></head>
+<body style="margin:0;background:#0f1115">
+<div id="chart" style="width:100vw;height:100vh"></div>
+<script type="module">
+import { createChart } from "../dist/index.js";
+
+const chart = createChart(document.getElementById("chart"));
+const start = Math.floor(Date.now() / 60000) * 60 - 300 * 60;
+let price = 100;
+chart.setHistory(Array.from({ length: 300 }, (_, index) => {
+  const open = price;
+  price += (Math.random() - 0.5) * 2;
+  return { time: start + index * 60, open, high: Math.max(open, price) + 0.5, low: Math.min(open, price) - 0.5, close: price };
+}));
+
+const timer = setInterval(() => {
+  price += (Math.random() - 0.5);
+  chart.pushPrice({ time: Math.floor(Date.now() / 60000) * 60, price });
+}, 1000);
+
+window.harness = { chart, stop: () => { clearInterval(timer); return chart.destroy(); } };
+</script>
+</body>
+</html>

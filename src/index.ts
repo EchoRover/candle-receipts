@@ -6,11 +6,13 @@ import { CanvasRenderer, PRICE_AXIS_WIDTH, TIME_AXIS_HEIGHT, Theme } from "./ren
 export { ChartModel, TIMEFRAMES } from "./core/chartModel.js";
 export * from "./core/types.js";
 export { TwelveDataFeed, fetchHistory } from "./feed/twelveDataFeed.js";
+export { SimulatedFeed } from "./feed/simulatedFeed.js";
 
 export interface ChartOptions {
   theme?: Theme;
   autoResize?: boolean;
   onLiveFollowChange?(following: boolean, newCandles: number): void;
+  onFrameDrawn?(milliseconds: number, candlesDrawn: number): void;
 }
 
 export interface DestroyReport {
@@ -57,9 +59,11 @@ export function createChart(container: HTMLElement, options: ChartOptions = {}):
     if (frameRequest) return;
     frameRequest = requestAnimationFrame(() => {
       frameRequest = 0;
+      const startedAt = performance.now();
       const frame = model.frame();
       if (baseDirty) renderer.drawBase(frame);
       if (overlayDirty) renderer.drawOverlay(frame);
+      options.onFrameDrawn?.(performance.now() - startedAt, frame.candles.length);
       baseDirty = overlayDirty = false;
       if (frame.followingLive !== lastFollowing || frame.newCandlesWhileAway !== lastNewCandles) {
         lastFollowing = frame.followingLive;
