@@ -1,6 +1,6 @@
 import { AddPriceResult } from "./candleStore.js";
 import { PriceRange, TimeViewport } from "./scales.js";
-import { Candle, FeedStatus, Gap, HistoryBar, PriceTick } from "./types.js";
+import { Candle, FeedStatus, Gap, HistoryBar, PriceTick, TimeRange } from "./types.js";
 export declare const TIMEFRAMES: Record<string, number>;
 export interface Crosshair {
     x: number;
@@ -14,6 +14,7 @@ export interface Frame {
     priceRange: PriceRange;
     candles: readonly Candle[];
     gaps: Gap[];
+    outages: TimeRange[];
     hovered: Candle | null;
     crosshair: Crosshair | null;
     feedStatus: FeedStatus;

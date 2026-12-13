@@ -139,6 +139,18 @@ export class CanvasRenderer {
         context.textAlign = "start";
     }
     drawGaps(context, frame, plotWidth, plotHeight) {
+        for (const outage of frame.outages) {
+            const left = Math.max(0, timeToX(frame.viewport, plotWidth, outage.start));
+            const right = Math.min(plotWidth, Math.max(left + 2, timeToX(frame.viewport, plotWidth, outage.end)));
+            if (right <= left)
+                continue;
+            drawHatch(context, left, right - left, plotHeight, this.theme.feedGap);
+            context.fillStyle = this.theme.down;
+            context.font = "10px ui-monospace, Menlo, monospace";
+            context.textBaseline = "top";
+            const seconds = Math.round(outage.end - outage.start);
+            context.fillText(`our feed down ${seconds} s`, Math.min(left + 4, plotWidth - 130), plotHeight - 16);
+        }
         for (const gap of frame.gaps) {
             const left = Math.max(0, timeToX(frame.viewport, plotWidth, gap.start));
             const right = Math.min(plotWidth, timeToX(frame.viewport, plotWidth, Math.min(gap.end, frame.viewport.rightEdgeTime)));
@@ -146,10 +158,6 @@ export class CanvasRenderer {
                 continue;
             if (gap.kind === "feed") {
                 drawHatch(context, left, right - left, plotHeight, this.theme.feedGap);
-                context.fillStyle = this.theme.down;
-                context.font = "10px ui-monospace, Menlo, monospace";
-                if (right - left > 50)
-                    context.fillText("our feed was down", left + 4, 14);
             }
             else {
                 context.fillStyle = this.theme.marketGap;

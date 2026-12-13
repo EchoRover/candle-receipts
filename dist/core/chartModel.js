@@ -103,7 +103,9 @@ export class ChartModel {
         const extent = visiblePriceExtent(candles);
         if (extent)
             this.priceRange = calmPriceRange(this.priceRange, extent);
-        const gaps = this.view.gapsBetween(range.start, range.end, this.outagesIncludingCurrent());
+        const outages = this.outagesIncludingCurrent();
+        const gaps = this.view.gapsBetween(range.start, range.end, outages);
+        const visibleOutages = outages.filter((outage) => outage.end > range.start && outage.start < range.end);
         return {
             width: this.width,
             height: this.height,
@@ -112,6 +114,7 @@ export class ChartModel {
             priceRange: this.priceRange ?? { low: 0, high: 1 },
             candles,
             gaps,
+            outages: visibleOutages,
             hovered: this.hoveredCandle(candles),
             crosshair: this.crosshair,
             feedStatus: this.feedStatus,
@@ -124,7 +127,7 @@ export class ChartModel {
         const outages = [...this.store.feedOutages()];
         const openStart = this.store.currentOutageStart();
         if (openStart !== null)
-            outages.push({ start: openStart, end: Infinity });
+            outages.push({ start: openStart, end: Date.now() / 1000 });
         return outages;
     }
     hoveredCandle(candles) {

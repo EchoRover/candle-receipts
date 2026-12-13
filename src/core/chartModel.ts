@@ -1,7 +1,7 @@
 import { AddPriceResult, CandleStore, findIndexAtOrAfter } from "./candleStore.js";
 import { calmPriceRange, panByPixels, PriceRange, TimeViewport, visiblePriceExtent, visibleTimeRange, xToTime, zoomAround } from "./scales.js";
 import { TimeframeView } from "./timeframes.js";
-import { BASE_SECONDS, Candle, FeedStatus, Gap, HistoryBar, PriceTick } from "./types.js";
+import { BASE_SECONDS, Candle, FeedStatus, Gap, HistoryBar, PriceTick, TimeRange } from "./types.js";
 
 export const TIMEFRAMES: Record<string, number> = { "1m": 60, "5m": 300, "15m": 900, "1h": 3600 };
 
@@ -23,6 +23,7 @@ export interface Frame {
   priceRange: PriceRange;
   candles: readonly Candle[];
   gaps: Gap[];
+  outages: TimeRange[];
   hovered: Candle | null;
   crosshair: Crosshair | null;
   feedStatus: FeedStatus;
@@ -125,7 +126,9 @@ export class ChartModel {
     const candles = all.slice(from, to);
     const extent = visiblePriceExtent(candles);
     if (extent) this.priceRange = calmPriceRange(this.priceRange, extent);
-    const gaps = this.view.gapsBetween(range.start, range.end, this.outagesIncludingCurrent());
+    const outages = this.outagesIncludingCurrent();
+    const gaps = this.view.gapsBetween(range.start, range.end, outages);
+    const visibleOutages = outages.filter((outage) => outage.end > range.start && outage.start < range.end);
     return {
       width: this.width,
       height: this.height,
@@ -134,6 +137,7 @@ export class ChartModel {
       priceRange: this.priceRange ?? { low: 0, high: 1 },
       candles,
       gaps,
+      outages: visibleOutages,
       hovered: this.hoveredCandle(candles),
       crosshair: this.crosshair,
       feedStatus: this.feedStatus,
@@ -143,10 +147,10 @@ export class ChartModel {
     };
   }
 
-  private outagesIncludingCurrent() {
+  private outagesIncludingCurrent(): TimeRange[] {
     const outages = [...this.store.feedOutages()];
     const openStart = this.store.currentOutageStart();
-    if (openStart !== null) outages.push({ start: openStart, end: Infinity });
+    if (openStart !== null) outages.push({ start: openStart, end: Date.now() / 1000 });
     return outages;
   }
 
